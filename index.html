@@ -2256,7 +2256,7 @@
 
       <div class="login-footer-meta">
         <div class="copyright-line" id="login-copyright-text">Copyright @ 2026 GERCEP DELIVERY System</div>
-        <div class="version-line" id="login-version-text">Versi 1.6</div>
+        <div class="version-line" id="login-version-text">Versi 1.5</div>
       </div>
     </section>
 
@@ -3232,7 +3232,14 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
+    // Supabase frontend connection. Publishable key is intended for browser use; RLS is mandatory.
+    const GERCEP_SUPABASE_URL = "https://xyqvcaosdozqfmbepprw.supabase.co";
+    const GERCEP_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_aCbOGQ-jhHlB1Ga4RPx5Rw_PxpwelX";
+    const supabaseClient = window.supabase.createClient(GERCEP_SUPABASE_URL, GERCEP_SUPABASE_PUBLISHABLE_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
     /* =====================================================================
        1. LOGO GERCEP DELIVERY & IKON UI
        ===================================================================== */
@@ -3637,7 +3644,7 @@
     const DB_NAME = "PandawaDeliveryDB";
     const DB_VERSION = 6;
     const JSON_DB_STORAGE_KEY = "pandawa_json_db_v1";
-    const SERVER_API_URL = "./api.php";
+    const SERVER_API_URL = null;
     let db = null;
     let realtimeChannel = null;
     let realtimePollTimer = null;
@@ -3747,7 +3754,6 @@
             id: "admin",
             nama: "Administrator GERCEP DELIVERY",
             hp: "081200000000",
-            pin: "root123",
             role: "admin",
             plat: "-",
             foto: "",
@@ -3758,7 +3764,6 @@
             id: "owner",
             nama: "Owner GERCEP DELIVERY",
             hp: "081200000001",
-            pin: "owner123",
             role: "owner",
             plat: "-",
             foto: "",
@@ -3769,7 +3774,6 @@
             id: "petugas",
             nama: "Petugas GERCEP DELIVERY",
             hp: "081200000003",
-            pin: "petugas123",
             role: "petugas",
             plat: "-",
             foto: "",
@@ -3780,7 +3784,6 @@
             id: "demo",
             nama: "Akun Demo GERCEP DELIVERY",
             hp: "081200000002",
-            pin: "demo123",
             role: "demo",
             plat: "-",
             foto: "",
@@ -3791,7 +3794,6 @@
             id: "PDW-001",
             nama: "Budi Santoso",
             hp: "081234567890",
-            pin: "123456",
             role: "driver",
             plat: "E 2418 XY • Honda Beat",
             foto: "",
@@ -3802,7 +3804,6 @@
             id: "PDW-002",
             nama: "Dedi Kurniawan",
             hp: "085222333444",
-            pin: "123456",
             role: "driver",
             plat: "E 5590 AB • Yamaha NMAX",
             foto: "",
@@ -3911,112 +3912,15 @@
     }
 
     async function pushJsonDbToServer(jsonObj) {
-      if (!jsonObj || serverApiAvailable === false) return;
-      try {
-        const res = await fetch(`${SERVER_API_URL}?action=save`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(jsonObj)
-        });
-        if (!res.ok) {
-          serverApiAvailable = false;
-          updateSyncIndicator(false);
-          return;
-        }
-        const contentType = res.headers.get("content-type") || "";
-        if (!contentType.includes("application/json")) {
-          serverApiAvailable = false;
-          updateSyncIndicator(false);
-          return;
-        }
-        const data = await res.json();
-        if (data && data.ok) {
-          serverApiAvailable = true;
-          updateSyncIndicator(true);
-          if (data.updatedAt) {
-            lastKnownDbStamp = String(data.updatedAt);
-            const cur = readJsonDb();
-            if (cur) {
-              cur.updatedAt = Number(data.updatedAt);
-              localStorage.setItem(JSON_DB_STORAGE_KEY, JSON.stringify(cur));
-            }
-          }
-        }
-      } catch (err) {
-        serverApiAvailable = false;
-        updateSyncIndicator(false);
-      }
+      // The legacy full-JSON API is intentionally disabled. Supabase table sync is a separate migration step.
+      updateSyncIndicator(false);
+      return false;
     }
 
     async function pullJsonDbFromServer() {
-      if (isServerSyncBusy || serverApiAvailable === false) return null;
-      isServerSyncBusy = true;
-      try {
-        const res = await fetch(`${SERVER_API_URL}?action=load&_t=${Date.now()}`, {
-          cache: "no-store"
-        });
-        if (!res.ok) {
-          serverApiAvailable = false;
-          updateSyncIndicator(false);
-          return null;
-        }
-        const contentType = res.headers.get("content-type") || "";
-        if (!contentType.includes("application/json")) {
-          serverApiAvailable = false;
-          updateSyncIndicator(false);
-          return null;
-        }
-        const serverDb = await res.json();
-        if (!serverDb || !Array.isArray(serverDb.users)) {
-          serverApiAvailable = false;
-          updateSyncIndicator(false);
-          return null;
-        }
-
-        serverApiAvailable = true;
-        updateSyncIndicator(true);
-
-        const localDb = readJsonDb();
-        const serverStamp = Number(serverDb.updatedAt || 0);
-        const localStamp = Number(localDb && localDb.updatedAt ? localDb.updatedAt : 0);
-
-        if (serverDb.users.length === 0 && localDb && Array.isArray(localDb.users) && localDb.users.length > 0) {
-          await pushJsonDbToServer(localDb);
-          return localDb;
-        }
-
-        if (serverStamp > localStamp || String(serverStamp) !== lastKnownDbStamp) {
-          serverDb.users = ensureBuiltInPanelAccounts(serverDb.users);
-          localStorage.setItem(JSON_DB_STORAGE_KEY, JSON.stringify(serverDb));
-          lastKnownDbStamp = String(serverStamp);
-          await mirrorJsonDbToIndexedDB(serverDb);
-          await loadRadarZonesFromDB();
-          await loadVersionConfigFromDB();
-
-          if (currentUser) {
-            const resolvedId = resolveMigratedDriverId(currentUser);
-            const freshUser = await dbGet("users", resolvedId);
-            if (freshUser) {
-              currentUser = freshUser;
-              sessionStorage.setItem("pandawa_session_id", freshUser.id);
-            }
-            if (isPanelRole(currentUser)) {
-              await refreshAdminData();
-            } else {
-              await refreshDriverDashboard();
-            }
-          } else {
-            applyVersionConfigToUI(appVersionConfig);
-          }
-        }
-        return serverDb;
-      } catch (err) {
-        serverApiAvailable = false;
-        updateSyncIndicator(false);
-        return null;
-      } finally {
-        isServerSyncBusy = false;
-      }
+      // No PHP endpoint is used by this GitHub Pages build.
+      updateSyncIndicator(false);
+      return null;
     }
 
     async function mirrorJsonDbToIndexedDB(jsonObj) {
@@ -4330,36 +4234,17 @@
     }
 
     async function seedInitialData() {
-      try {
-        const res = await fetch(`${SERVER_API_URL}?action=load&_t=${Date.now()}`, { cache: "no-store" });
-        const contentType = res.headers.get("content-type") || "";
-        if (res.ok && contentType.includes("application/json")) {
-          const serverDb = await res.json();
-          if (serverDb && Array.isArray(serverDb.users) && serverDb.users.length > 0) {
-            serverApiAvailable = true;
-            updateSyncIndicator(true);
-            serverDb.users = ensureBuiltInPanelAccounts(serverDb.users);
-            localStorage.setItem(JSON_DB_STORAGE_KEY, JSON.stringify(serverDb));
-            lastKnownDbStamp = String(serverDb.updatedAt || "");
-            await mirrorJsonDbToIndexedDB(serverDb);
-            return;
-          }
-        }
-      } catch (e) {}
-
-      serverApiAvailable = false;
-      updateSyncIndicator(false);
-
+      // Load only this browser's cached data until the per-table Supabase sync layer is completed.
       const existingJson = readJsonDb();
       if (existingJson) {
         lastKnownDbStamp = String(existingJson.updatedAt || "");
         await mirrorJsonDbToIndexedDB(existingJson);
-        return;
+      } else {
+        const def = createDefaultJsonDb();
+        writeJsonDb(def, false);
+        await mirrorJsonDbToIndexedDB(def);
       }
-
-      const def = createDefaultJsonDb();
-      writeJsonDb(def, false);
-      await mirrorJsonDbToIndexedDB(def);
+      updateSyncIndicator(false);
     }
 
     async function loadRadarZonesFromDB() {
@@ -5757,92 +5642,50 @@
       e.preventDefault();
       const rawId = document.getElementById("login-id").value.trim();
       const pin = document.getElementById("login-pin").value;
-
       if (!rawId || !pin) {
-        showTrxFloatingPopup({
-          tipe: "keluar",
-          title: "Login Gagal",
-          nominalText: "User ID / Password Kosong",
-          desc: "Masukkan User ID dan password akun GERCEP DELIVERY Anda."
-        });
+        showTrxFloatingPopup({ tipe: "keluar", title: "Login Gagal", nominalText: "User ID / Password Kosong", desc: "Masukkan User ID dan password akun GERCEP DELIVERY Anda." });
         return;
       }
-
-      showLoading("Menghubungkan database dan memverifikasi User ID...");
+      showLoading("Menghubungkan ke Supabase dan memverifikasi akun...");
       try {
-        const loginResponse = await fetch(`${SERVER_API_URL}?action=login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          cache: "no-store",
-          body: JSON.stringify({ id: rawId, pin })
-        });
-        const loginResult = await loginResponse.json().catch(() => null);
+        const authEmail = `${rawId.toLowerCase()}@gercep.local`;
+        const { data: authData, error: authError } = await supabaseClient.auth.signInWithPassword({ email: authEmail, password: pin });
+        if (authError || !authData?.user) throw new Error(authError?.message || "User ID atau password tidak cocok.");
 
-        if (!loginResponse.ok || !loginResult || loginResult.ok !== true || !loginResult.user) {
-          hideLoading();
-          if (loginResponse.status === 401) {
-            showTrxFloatingPopup({
-              tipe: "keluar",
-              title: "Login Gagal",
-              nominalText: "User ID / Password Salah",
-              desc: "Akun tidak ditemukan atau password tidak cocok dengan database pusat GERCEP DELIVERY."
-            });
-          } else {
-            showTrxFloatingPopup({
-              tipe: "keluar",
-              title: "Database Tidak Terhubung",
-              nominalText: "Verifikasi akun gagal",
-              desc: (loginResult && loginResult.error) || "Pastikan api.php aktif dan berada satu folder dengan index.html."
-            });
-          }
-          return;
+        const { data: profile, error: profileError } = await supabaseClient
+          .from("profiles").select("id,login_id,full_name,phone,role,vehicle,photo_url,status,region")
+          .eq("id", authData.user.id).single();
+        if (profileError || !profile) {
+          await supabaseClient.auth.signOut();
+          throw new Error("Akun berhasil diautentikasi, tetapi profil GERCEP belum dibuat atau belum diberi akses. Hubungkan akun Auth ke tabel profiles terlebih dahulu.");
         }
 
-        // Setelah login valid, ambil snapshot terbaru dari database pusat.
-        const dbResponse = await fetch(`${SERVER_API_URL}?action=load&_t=${Date.now()}`, { cache: "no-store" });
-        const contentType = dbResponse.headers.get("content-type") || "";
-        if (!dbResponse.ok || !contentType.includes("application/json")) {
-          throw new Error("Login diterima, tetapi database pusat tidak dapat dimuat.");
-        }
-        const serverDb = await dbResponse.json();
-        if (!serverDb || !Array.isArray(serverDb.users)) {
-          throw new Error("Struktur db.json tidak valid atau tidak memiliki daftar users.");
-        }
-
-        serverApiAvailable = true;
-        updateSyncIndicator(true);
-        serverDb.users = ensureBuiltInPanelAccounts(serverDb.users);
-        localStorage.setItem(JSON_DB_STORAGE_KEY, JSON.stringify(serverDb));
-        lastKnownDbStamp = String(serverDb.updatedAt || "");
-        await mirrorJsonDbToIndexedDB(serverDb);
-
-        const freshUser = serverDb.users.find(u => String(u.id).toLowerCase() === String(loginResult.user.id).toLowerCase()) || loginResult.user;
-        currentUser = freshUser;
-        sessionStorage.setItem("pandawa_session_id", freshUser.id);
+        const mappedUser = {
+          id: profile.login_id, nama: profile.full_name || profile.login_id, hp: profile.phone || "",
+          role: profile.role, plat: profile.vehicle || "-", foto: profile.photo_url || "",
+          status: profile.status || "offline", wilayah: profile.region || "Jatibarang"
+        };
+        const cached = readJsonDb() || createDefaultJsonDb();
+        const idx = cached.users.findIndex(u => String(u.id).toLowerCase() === String(mappedUser.id).toLowerCase());
+        if (idx >= 0) cached.users[idx] = { ...cached.users[idx], ...mappedUser };
+        else cached.users.push(mappedUser);
+        cached.users = ensureBuiltInPanelAccounts(cached.users);
+        localStorage.setItem(JSON_DB_STORAGE_KEY, JSON.stringify(cached));
+        await mirrorJsonDbToIndexedDB(cached);
+        currentUser = mappedUser;
+        sessionStorage.setItem("pandawa_session_id", mappedUser.id);
         hideLoading();
+        updateSyncIndicator(false);
         await renderAppView();
       } catch (error) {
         hideLoading();
-        serverApiAvailable = false;
-        updateSyncIndicator(false);
-        showTrxFloatingPopup({
-          tipe: "keluar",
-          title: "Database Tidak Terhubung",
-          nominalText: "Server tidak merespons",
-          desc: error && error.message ? error.message : "Periksa koneksi hosting, PHP, api.php, dan izin baca db.json."
-        });
+        showTrxFloatingPopup({ tipe: "keluar", title: "Login Supabase Gagal", nominalText: "Akun belum terhubung", desc: error?.message || "Periksa koneksi Supabase dan data profil akun." });
       }
     }
 
-    function logout() {
-      // Hapus sesi server agar perangkat berikutnya tidak dapat memakai sesi lama.
-      fetch(`${SERVER_API_URL}?action=logout`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-        keepalive: true
-      }).catch(() => {});
+    async function logout() {
       stopDriverGpsTracking();
+      try { await supabaseClient.auth.signOut(); } catch (e) { console.warn("Supabase sign out:", e); }
       currentUser = null;
       currentDriverNav = "home";
       sessionStorage.removeItem("pandawa_session_id");
