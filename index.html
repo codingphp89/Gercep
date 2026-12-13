@@ -2231,7 +2231,7 @@
       <div class="login-logo-wrap">
         <div class="login-brand-image"><img src="./gercep-logo.png" alt="Logo GERCEP DELIVERY" /></div>
         <div class="brand-title">GERCEP DELIVERY</div>
-        <div class="brand-sub-region">•Jatibarang - Indramayu•</div>
+        <div class="brand-sub-region">•Karangampel •Jatibarang •Indramayu</div>
         <div class="brand-sub-wallet">APLIKASI DRIVER</div>
       </div>
 
@@ -5756,43 +5756,82 @@
     async function handleLogin(e) {
       e.preventDefault();
       const rawId = document.getElementById("login-id").value.trim();
-      const pin = document.getElementById("login-pin").value.trim();
+      const pin = document.getElementById("login-pin").value;
 
-      showLoading("Memverifikasi akun GERCEP DELIVERY...");
-      await waitMs(350);
-
-      if (serverApiAvailable !== false) {
-        await pullJsonDbFromServer();
-      }
-      const jsonDb = readJsonDb();
-      if (jsonDb) {
-        await mirrorJsonDbToIndexedDB(jsonDb);
-      }
-
-      const resolvedId = resolveMigratedDriverId(rawId);
-      const allUsers = await dbGetAll("users");
-      const matched = allUsers.find(
-        (u) =>
-          (String(u.id).toLowerCase() === String(rawId).toLowerCase() ||
-            String(u.id).toLowerCase() === String(resolvedId).toLowerCase()) &&
-          u.pin === pin
-      );
-
-      hideLoading();
-
-      if (!matched) {
+      if (!rawId || !pin) {
         showTrxFloatingPopup({
           tipe: "keluar",
           title: "Login Gagal",
-          nominalText: "User / Password Salah",
-          desc: "Periksa kembali User dan Password akun GERCEP DELIVERY Anda."
+          nominalText: "User ID / Password Kosong",
+          desc: "Masukkan User ID dan password akun GERCEP DELIVERY Anda."
         });
         return;
       }
 
-      currentUser = matched;
-      sessionStorage.setItem("pandawa_session_id", matched.id);
-      renderAppView();
+      showLoading("Menghubungkan database dan memverifikasi User ID...");
+      try {
+        const loginResponse = await fetch(`${SERVER_API_URL}?action=login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({ id: rawId, pin })
+        });
+        const loginResult = await loginResponse.json().catch(() => null);
+
+        if (!loginResponse.ok || !loginResult || loginResult.ok !== true || !loginResult.user) {
+          hideLoading();
+          if (loginResponse.status === 401) {
+            showTrxFloatingPopup({
+              tipe: "keluar",
+              title: "Login Gagal",
+              nominalText: "User ID / Password Salah",
+              desc: "Akun tidak ditemukan atau password tidak cocok dengan database pusat GERCEP DELIVERY."
+            });
+          } else {
+            showTrxFloatingPopup({
+              tipe: "keluar",
+              title: "Database Tidak Terhubung",
+              nominalText: "Verifikasi akun gagal",
+              desc: (loginResult && loginResult.error) || "Pastikan api.php aktif dan berada satu folder dengan index.html."
+            });
+          }
+          return;
+        }
+
+        // Setelah login valid, ambil snapshot terbaru dari database pusat.
+        const dbResponse = await fetch(`${SERVER_API_URL}?action=load&_t=${Date.now()}`, { cache: "no-store" });
+        const contentType = dbResponse.headers.get("content-type") || "";
+        if (!dbResponse.ok || !contentType.includes("application/json")) {
+          throw new Error("Login diterima, tetapi database pusat tidak dapat dimuat.");
+        }
+        const serverDb = await dbResponse.json();
+        if (!serverDb || !Array.isArray(serverDb.users)) {
+          throw new Error("Struktur db.json tidak valid atau tidak memiliki daftar users.");
+        }
+
+        serverApiAvailable = true;
+        updateSyncIndicator(true);
+        serverDb.users = ensureBuiltInPanelAccounts(serverDb.users);
+        localStorage.setItem(JSON_DB_STORAGE_KEY, JSON.stringify(serverDb));
+        lastKnownDbStamp = String(serverDb.updatedAt || "");
+        await mirrorJsonDbToIndexedDB(serverDb);
+
+        const freshUser = serverDb.users.find(u => String(u.id).toLowerCase() === String(loginResult.user.id).toLowerCase()) || loginResult.user;
+        currentUser = freshUser;
+        sessionStorage.setItem("pandawa_session_id", freshUser.id);
+        hideLoading();
+        await renderAppView();
+      } catch (error) {
+        hideLoading();
+        serverApiAvailable = false;
+        updateSyncIndicator(false);
+        showTrxFloatingPopup({
+          tipe: "keluar",
+          title: "Database Tidak Terhubung",
+          nominalText: "Server tidak merespons",
+          desc: error && error.message ? error.message : "Periksa koneksi hosting, PHP, api.php, dan izin baca db.json."
+        });
+      }
     }
 
     function logout() {

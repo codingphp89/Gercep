@@ -22,7 +22,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
 
-function respond(int $status, array $payload): never {
+function respond(int $status, array $payload): void {
     http_response_code($status);
     echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
@@ -133,6 +133,38 @@ $action = $_GET['action'] ?? '';
 
 if ($method === 'GET' && $action === 'load') {
     respond(200, readDatabase());
+}
+
+if ($method === 'POST' && $action === 'login') {
+    $length = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
+    if ($length > 4096) respond(413, ['ok' => false, 'error' => 'Data login terlalu besar.']);
+    $raw = file_get_contents('php://input');
+    $credentials = json_decode((string)$raw, true);
+    if (!is_array($credentials)) respond(400, ['ok' => false, 'error' => 'Format data login tidak valid.']);
+
+    $loginId = trim((string)($credentials['id'] ?? ''));
+    $loginPin = (string)($credentials['pin'] ?? '');
+    if ($loginId === '' || $loginPin === '') {
+        respond(422, ['ok' => false, 'error' => 'User ID dan password wajib diisi.']);
+    }
+
+    $database = readDatabase();
+    $matchedUser = null;
+    foreach ($database['users'] as $user) {
+        if (!is_array($user)) continue;
+        $storedId = trim((string)($user['id'] ?? ''));
+        $storedPin = (string)($user['pin'] ?? '');
+        if ($storedId !== '' && strcasecmp($storedId, $loginId) === 0 && hash_equals($storedPin, $loginPin)) {
+            $matchedUser = $user;
+            break;
+        }
+    }
+
+    if ($matchedUser === null) {
+        respond(401, ['ok' => false, 'error' => 'User ID atau password tidak cocok dengan db.json.']);
+    }
+
+    respond(200, ['ok' => true, 'user' => $matchedUser, 'updatedAt' => (int)($database['updatedAt'] ?? 0)]);
 }
 
 if ($method === 'POST' && $action === 'save') {
