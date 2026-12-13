@@ -315,5 +315,3 @@ if ($method === 'OPTIONS') {
     http_response_code(204);
     exit;
 }
-
-respond(405, ['ok' => false, 'error' => 'Metode atau action tidak didukung.']);
