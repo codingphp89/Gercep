@@ -12,6 +12,43 @@ declare(strict_types=1);
 ini_set('display_errors', '0');
 error_reporting(E_ALL);
 
+// Sesi autentikasi server: cookie tidak dapat dibaca JavaScript.
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+session_name('GERCEPSESSID');
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path' => '/',
+    'secure' => $isHttps,
+    'httponly' => true,
+    'samesite' => 'Strict',
+]);
+ini_set('session.use_strict_mode', '1');
+ini_set('session.cookie_httponly', '1');
+session_start();
+
+function requireLogin(): void {
+    if (empty($_SESSION['user_id']) || empty($_SESSION['user_role'])) {
+        respond(401, ['ok' => false, 'error' => 'Sesi login berakhir. Silakan login kembali.']);
+    }
+    if (!empty($_SESSION['last_activity']) && time() - (int)$_SESSION['last_activity'] > 28800) {
+        $_SESSION = [];
+        session_destroy();
+        respond(401, ['ok' => false, 'error' => 'Sesi login kedaluwarsa. Silakan login kembali.']);
+    }
+    $_SESSION['last_activity'] = time();
+}
+
+function validateSameOrigin(): void {
+    $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+    if ($origin === '') return; // Browser same-origin form/clients may omit Origin.
+    $originHost = parse_url($origin, PHP_URL_HOST);
+    $host = preg_replace('/:\\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? ''));
+    if (!$originHost || strcasecmp((string)$originHost, $host) !== 0) {
+        respond(403, ['ok' => false, 'error' => 'Permintaan lintas situs ditolak.']);
+    }
+}
+
 if (ob_get_level() === 0) {
     ob_start();
 }
@@ -187,10 +224,23 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $action = $_GET['action'] ?? '';
 
 if ($method === 'GET' && $action === 'load') {
+    requireLogin();
     respond(200, readDatabase());
 }
 
+if ($method === 'POST' && $action === 'logout') {
+    validateSameOrigin();
+    $_SESSION = [];
+    if (ini_get('session.use_cookies')) {
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', time() - 42000, $params['path'], '', $params['secure'], $params['httponly']);
+    }
+    session_destroy();
+    respond(200, ['ok' => true, 'message' => 'Logout berhasil.']);
+}
+
 if ($method === 'POST' && $action === 'login') {
+    validateSameOrigin();
     $length = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
     if ($length > 8192) {
         respond(413, ['ok' => false, 'error' => 'Data login terlalu besar.']);
@@ -223,6 +273,11 @@ if ($method === 'POST' && $action === 'login') {
         respond(401, ['ok' => false, 'error' => 'User ID atau password tidak cocok dengan db.json.']);
     }
 
+    session_regenerate_id(true);
+    $_SESSION['user_id'] = (string)$matchedUser['id'];
+    $_SESSION['user_role'] = (string)($matchedUser['role'] ?? 'user');
+    $_SESSION['last_activity'] = time();
+
     respond(200, [
         'ok' => true,
         'user' => $matchedUser,
@@ -231,6 +286,8 @@ if ($method === 'POST' && $action === 'login') {
 }
 
 if ($method === 'POST' && $action === 'save') {
+    validateSameOrigin();
+    requireLogin();
     $length = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
     if ($length > MAX_BODY_BYTES) {
         respond(413, ['ok' => false, 'error' => 'Ukuran data terlalu besar.']);

@@ -1,15 +1,8 @@
 Options -Indexes
-
-# Protect the JSON database, backups, lock files and temporary files from direct web access.
-<FilesMatch "^(db\.json|db\.lock|db\.json\.tmp)$">
+<FilesMatch "^(db\.json|db\.lock|.*\.tmp\..*)$">
   Require all denied
 </FilesMatch>
-
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  RewriteRule ^backups/ - [F,L]
+  RewriteRule ^backups(?:/|$) - [F,L,NC]
 </IfModule>
-
-<FilesMatch "\.(bak|log|lock|tmp)$">
-  Require all denied
-</FilesMatch>

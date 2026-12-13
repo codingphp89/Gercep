@@ -2256,7 +2256,7 @@
 
       <div class="login-footer-meta">
         <div class="copyright-line" id="login-copyright-text">Copyright @ 2026 GERCEP DELIVERY System</div>
-        <div class="version-line" id="login-version-text">Versi 1.5</div>
+        <div class="version-line" id="login-version-text">Versi 1.6</div>
       </div>
     </section>
 
@@ -2267,7 +2267,7 @@
           <div class="topbar-logo" id="drv-topbar-logo"></div>
           <div class="topbar-title">
             <h1>GERCEP DELIVERY</h1>
-            <span>Aplikasi Driver Delivery</span>
+            <span>Aplikasi Driver • Jatibarang Indramayu</span>
           </div>
         </div>
         <div class="topbar-right">
@@ -5835,6 +5835,13 @@
     }
 
     function logout() {
+      // Hapus sesi server agar perangkat berikutnya tidak dapat memakai sesi lama.
+      fetch(`${SERVER_API_URL}?action=logout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+        keepalive: true
+      }).catch(() => {});
       stopDriverGpsTracking();
       currentUser = null;
       currentDriverNav = "home";
