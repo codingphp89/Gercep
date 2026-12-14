@@ -2212,6 +2212,9 @@ oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)"
 <button type="button" class="lte-nav-item" data-tab="driver" onclick="switchAdminTab('driver')">
 <span class="lte-nav-left"><span id="lte-icon-driver"></span><span>User Driver</span></span>
 </button>
+<button type="button" class="lte-nav-item" data-tab="radar" onclick="switchAdminTab('radar')">
+<span class="lte-nav-left"><span id="lte-icon-radar"></span><span>Map Driver</span></span>
+</button>
 <button type="button" class="lte-nav-item" data-tab="tarif" onclick="switchAdminTab('tarif')">
 <span class="lte-nav-left"><span id="lte-icon-tarif"></span><span>Tarif Jasa</span></span>
 </button>
@@ -2220,6 +2223,7 @@ oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)"
 </button>
 <button type="button" class="lte-nav-item" data-tab="pengaturan" onclick="switchAdminTab('pengaturan')">
 <span class="lte-nav-left"><span id="lte-icon-pengaturan"></span><span>Database JSON</span></span>
+</button>
 </div>
 </aside>
 <main class="content-area">
@@ -5041,13 +5045,13 @@ trxFloatTimer = setTimeout(() => {
 hideTrxFloatPopup();
 }, 2800);
 }
-function hideTrxFloatPopup() {
+function hideTrxFloatingPopup() {
 if (trxFloatTimer) clearTimeout(trxFloatTimer);
 document.getElementById("trx-float-modal").classList.remove("show");
 }
-function closeTrxFloatPopup(e) {
+function closeTrxFloatingPopup(e) {
 if (e.target.id === "trx-float-modal") {
-hideTrxFloatPopup();
+hideTrxFloatingPopup();
 }
 }
 function togglePassVisibility() {
