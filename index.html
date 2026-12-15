@@ -2941,6 +2941,23 @@ const GERCEP_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_aCbOGQ-jhHlB1Ga4RPx5Rw_P
 const supabaseClient = window.supabase.createClient(GERCEP_SUPABASE_URL, GERCEP_SUPABASE_PUBLISHABLE_KEY, {
 auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 });
+
+// Seluruh pembuatan/perubahan/penghapusan akun Auth dilakukan aman di Edge Function.
+async function manageSupabaseUser(action, user, oldLoginId = null) {
+  const { data: sessionData } = await supabaseClient.auth.getSession();
+  if (!sessionData?.session?.access_token) throw new Error("Sesi login Admin tidak ditemukan. Silakan login ulang.");
+  const { data, error } = await supabaseClient.functions.invoke("manage-users", {
+    body: { action, user: user || null, oldLoginId: oldLoginId || null }
+  });
+  if (error) {
+    let detail = error.message || "Edge Function gagal dipanggil.";
+    try { if (error.context?.json) { const payload = await error.context.json(); detail = payload.error || payload.message || detail; } } catch (_) {}
+    throw new Error(detail);
+  }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
 /* =====================================================================
 1. LOGO GERCEP DELIVERY & IKON UI
 ===================================================================== */
@@ -4856,8 +4873,14 @@ desc: "Gunakan ID User yang berbeda."
 });
 return;
 }
-showLoading(`Menambahkan user ${chosenRole.toUpperCase()} baru...`);
-await waitMs(350);
+showLoading(`Mendaftarkan user ${chosenRole.toUpperCase()} ke Supabase...`);
+try {
+  await manageSupabaseUser("create", { login_id: id, full_name: nama, phone: hp, password: pin, role: chosenRole, vehicle: "-", photo_url: "", status: "online", region: getFirstZoneName() });
+} catch (error) {
+  hideLoading();
+  showTrxFloatingPopup({ tipe: "keluar", title: "Gagal Membuat Akun Supabase", nominalText: id, desc: error.message || "Periksa Edge Function manage-users." });
+  return;
+}
 await dbPut("users", {
 id,
 nama,
@@ -4882,7 +4905,7 @@ showTrxFloatingPopup({
 tipe: "masuk",
 title: `User ${chosenRole.toUpperCase()} Ditambahkan`,
 nominalText: id,
-desc: `${nama} dapat login di browser PC sebagai ${chosenRole.toUpperCase()}.`
+desc: `${nama} berhasil dibuat di Supabase Authentication dan profiles sebagai ${chosenRole.toUpperCase()}.`
 });
 }
 async function openEditAdminUserModal(adminId) {
@@ -4951,11 +4974,18 @@ desc: "Gunakan ID User yang berbeda."
 });
 return;
 }
-await dbDelete("users", origId);
 }
-showLoading("Menyimpan perubahan akun...");
-await waitMs(300);
 const finalRole = PANEL_ROLES.includes(lowerOrig) ? lowerOrig : newRole;
+showLoading("Memperbarui akun di Supabase...");
+try {
+  await manageSupabaseUser("update", { login_id: newId, full_name: nama, phone: hp, password: pin, role: finalRole, vehicle: existingOrig.plat || "-", photo_url: existingOrig.foto || "", status: existingOrig.status || "online", region: existingOrig.wilayah || getFirstZoneName() }, origId);
+} catch (error) {
+  hideLoading();
+  showTrxFloatingPopup({ tipe: "keluar", title: "Gagal Memperbarui Supabase", nominalText: newId, desc: error.message || "Periksa Edge Function manage-users." });
+  return;
+}
+if (String(origId).toLowerCase() !== String(newId).toLowerCase()) await dbDelete("users", origId);
+await waitMs(300);
 const updatedAdmin = {
 ...existingOrig,
 id: newId,
@@ -5001,7 +5031,14 @@ desc: "Anda tidak dapat menghapus akun yang sedang login."
 });
 return;
 }
-showLoading("Menghapus akun panel...");
+showLoading("Menghapus akun panel dari Supabase...");
+try {
+  await manageSupabaseUser("delete", null, adminId);
+} catch (error) {
+  hideLoading();
+  showTrxFloatingPopup({ tipe: "keluar", title: "Gagal Menghapus Akun Supabase", nominalText: adminId, desc: error.message || "Periksa Edge Function manage-users." });
+  return;
+}
 await waitMs(300);
 await dbDelete("users", adminId);
 await broadcastDbUpdate("admin_user_deleted", { adminId });
@@ -6299,10 +6336,22 @@ desc: "ID baru sudah digunakan akun lain."
 return;
 }
 }
-showLoading("Menyimpan akun & foto driver ke DB JSON...");
-await waitMs(480);
+showLoading("Mendaftarkan akun Driver ke Supabase...");
 const oldUser = mode === "edit" ? await dbGet("users", originalId || id) : null;
 const defaultZone = getFirstZoneName();
+try {
+  await manageSupabaseUser(mode === "add" ? "create" : "update", {
+    login_id: id, full_name: nama, phone: hp, password: pin, role: "driver",
+    vehicle: `${kendaraan} - ${plat}`, photo_url: tempUploadedPhotoBase64 || "",
+    status: oldUser ? normalizeDriverStatus(oldUser.status) : "online",
+    region: oldUser ? resolveZoneName(oldUser.wilayah) : defaultZone
+  }, mode === "edit" ? (originalId || id) : null);
+} catch (error) {
+  hideLoading();
+  showTrxFloatingPopup({ tipe: "keluar", title: "Gagal Menghubungkan Driver", nominalText: id, desc: error.message || "Periksa Edge Function manage-users." });
+  return;
+}
+await waitMs(250);
 if (mode === "edit" && originalId && originalId !== id) {
 const allTrx = await dbGetAll("transactions");
 for (const t of allTrx) {
@@ -6346,7 +6395,7 @@ showTrxFloatingPopup({
 tipe: "masuk",
 title: mode === "add" ? "Driver Baru Ditambahkan" : "Data Driver Diperbarui",
 nominalText: id,
-desc: `${nama} (${hp}) • Tersimpan di DB JSON`
+desc: `${nama} (${hp}) • Akun Supabase Authentication dan profiles berhasil disimpan.`
 });
 }
 function confirmDeleteDriver(driverId) {
@@ -6363,8 +6412,15 @@ document.getElementById("confirm-text").textContent = `Hapus akun driver ${drive
 const btnYes = document.getElementById("btn-confirm-yes");
 btnYes.onclick = async () => {
 closeConfirmModal();
-showLoading(`Menghapus akun ${driverId}...`);
-await waitMs(480);
+showLoading(`Menghapus akun Driver ${driverId} dari Supabase...`);
+try {
+  await manageSupabaseUser("delete", null, driverId);
+} catch (error) {
+  hideLoading();
+  showTrxFloatingPopup({ tipe: "keluar", title: "Gagal Menghapus Driver", nominalText: driverId, desc: error.message || "Periksa Edge Function manage-users." });
+  return;
+}
+await waitMs(250);
 await dbDelete("users", driverId);
 const allTrx = await dbGetAll("transactions");
 for (const t of allTrx) {
