@@ -2934,19 +2934,20 @@ oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)"
 </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./supabase-config.js"></script>
 <script>
-// Supabase frontend connection. Publishable key is intended for browser use; RLS is mandatory.
-const GERCEP_SUPABASE_URL = "https://xyqvcaosdozqfmbepprw.supabase.co";
-const GERCEP_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_aCbOGQ-jhHlB1Ga4RPx5Rw_PxpwelXq";
-const supabaseClient = window.supabase.createClient(GERCEP_SUPABASE_URL, GERCEP_SUPABASE_PUBLISHABLE_KEY, {
-auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-});
+// Client diambil dari konfigurasi eksternal supabase-config.js.
+const GERCEP_SUPABASE_CONFIG = window.GERCEP_SUPABASE_CONFIG;
+const supabaseClient = window.GERCEP_SUPABASE_INIT();
+if (!supabaseClient) {
+  throw new Error("Supabase gagal diinisialisasi. Periksa supabase-config.js dan CDN Supabase.");
+}
 
 // Seluruh pembuatan/perubahan/penghapusan akun Auth dilakukan aman di Edge Function.
 async function manageSupabaseUser(action, user, oldLoginId = null) {
   const { data: sessionData } = await supabaseClient.auth.getSession();
   if (!sessionData?.session?.access_token) throw new Error("Sesi login Admin tidak ditemukan. Silakan login ulang.");
-  const { data, error } = await supabaseClient.functions.invoke("manage-users", {
+  const { data, error } = await supabaseClient.functions.invoke(GERCEP_SUPABASE_CONFIG.functionName || "manage-users", {
     body: { action, user: user || null, oldLoginId: oldLoginId || null }
   });
   if (error) {
@@ -6644,15 +6645,54 @@ document.querySelectorAll('.modal-overlay').forEach(modal => {
   });
 });
 
-const savedSessionId = sessionStorage.getItem("pandawa_session_id");
-if (savedSessionId) {
-const resolvedId = resolveMigratedDriverId(savedSessionId);
-const user = await dbGet("users", resolvedId);
-if (user) {
-currentUser = user;
-sessionStorage.setItem("pandawa_session_id", user.id);
-await renderAppView();
-}
+// Pulihkan sesi hanya jika sesi Supabase masih valid.
+// sessionStorage/local IndexedDB tidak boleh menjadi bukti autentikasi.
+try {
+  const { data: authResult, error: authSessionError } = await supabaseClient.auth.getUser();
+  if (authSessionError) throw authSessionError;
+
+  const authUser = authResult?.user;
+  if (authUser) {
+    const { data: profile, error: profileError } = await supabaseClient
+      .from("profiles")
+      .select("id,login_id,full_name,phone,role,vehicle,photo_url,status,region")
+      .eq("id", authUser.id)
+      .single();
+
+    if (profileError || !profile) {
+      await supabaseClient.auth.signOut();
+      sessionStorage.removeItem("pandawa_session_id");
+      console.warn("Sesi Supabase tidak memiliki profil GERCEP yang valid.", profileError);
+    } else {
+      const restoredUser = {
+        id: profile.login_id,
+        nama: profile.full_name || profile.login_id,
+        hp: profile.phone || "",
+        role: profile.role,
+        plat: profile.vehicle || "-",
+        kendaraan: "-",
+        foto: profile.photo_url || "",
+        status: profile.status || "offline",
+        wilayah: profile.region || "Jatibarang"
+      };
+
+      currentUser = restoredUser;
+      sessionStorage.setItem("pandawa_session_id", restoredUser.id);
+      const cached = readJsonDb() || createDefaultJsonDb();
+      const idx = cached.users.findIndex(u => String(u.id).toLowerCase() === String(restoredUser.id).toLowerCase());
+      if (idx >= 0) cached.users[idx] = { ...cached.users[idx], ...restoredUser };
+      else cached.users.push(restoredUser);
+      cached.users = ensureBuiltInPanelAccounts(cached.users);
+      localStorage.setItem(JSON_DB_STORAGE_KEY, JSON.stringify(cached));
+      await mirrorJsonDbToIndexedDB(cached);
+      await renderAppView();
+    }
+  } else {
+    sessionStorage.removeItem("pandawa_session_id");
+  }
+} catch (sessionRestoreError) {
+  console.error("Gagal memulihkan sesi GERCEP:", sessionRestoreError);
+  sessionStorage.removeItem("pandawa_session_id");
 }
 });
 </script>
