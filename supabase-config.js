@@ -3,5 +3,5 @@
 // Jangan pernah menaruh service_role/secret key di file frontend atau repository publik.
 window.GERCEP_SUPABASE_CONFIG = {
   url: 'https://xyqvcaosdozqfmbepprw.supabase.co',
-  publishableKey: 'sb_publishable_aCbOGQ-jhHlB1Ga4RPx5Rw_PxpwelX'
+  publishableKey: 'sb_publishable_aCbOGQ-jhHlB1Ga4RPx5Rw_PxpwelXq'
 };
