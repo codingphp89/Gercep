@@ -1,0 +1,239 @@
+{
+  "app": "GERCEP DELIVERY Jatibarang Indramayu - Aplikasi Driver",
+  "schema": "Gercep_json_db_v1",
+  "updatedAt": 1765872000000,
+  "lastEvent": {
+    "type": "update_schema_and_map_zones",
+    "ts": 1765872000000
+  },
+  "idMigrations": [],
+  "appMeta": {
+    "key": "app_version_config",
+    "copyright": "Copyright @ 2026 GERCEP DELIVERY System",
+    "version": "1.6",
+    "serviceFeePercent": 25,
+    "serviceTariffs": {
+      "ojek": {
+        "name": "OJEK",
+        "service": "ojek",
+        "base": 5000
+      },
+      "ojek-2": {
+        "name": "OJEK",
+        "service": "ojek",
+        "base": 5000
+      },
+      "food": {
+        "name": "FOOD",
+        "service": "food",
+        "base": 5000
+      },
+      "food-2": {
+        "name": "FOOD",
+        "service": "food",
+        "base": 5000
+      },
+      "kurir": {
+        "name": "KURIR",
+        "service": "kurir",
+        "base": 5000
+      },
+      "kurir-2": {
+        "name": "KURIR",
+        "service": "kurir",
+        "base": 5000
+      },
+      "expres-1": {
+        "name": "EXPRES",
+        "service": "kurir",
+        "base": 50000
+      },
+      "expres-2": {
+        "name": "EXPRES",
+        "service": "kurir",
+        "base": 100000
+      },
+      "hemat": {
+        "name": "HEMAT",
+        "service": "hemat",
+        "base": null
+      }
+    }
+  },
+  "radarZones": [
+    {
+      "name": "Jatibarang",
+      "radius": "4,0 km",
+      "spot": "Pasar Jatibarang, Jl. Mayor Dasuki & Stasiun Jatibarang",
+      "coord": "6.4737° LS, 108.3086° BT",
+      "lat": -6.4737,
+      "lng": 108.3086
+    },
+    {
+      "name": "Indramayu Kota",
+      "radius": "3,5 km",
+      "spot": "Alun-alun, Jl. Sudirman & Stasiun Indramayu",
+      "coord": "6.3275° LS, 108.3249° BT",
+      "lat": -6.3275,
+      "lng": 108.3249
+    },
+    {
+      "name": "Karangampel",
+      "radius": "3,5 km",
+      "spot": "Pasar Karangampel, Jl. Raya Karangampel & TPI",
+      "coord": "6.4765° LS, 108.4520° BT",
+      "lat": -6.4765,
+      "lng": 108.452
+    },
+    {
+      "name": "Haurgeulis",
+      "radius": "4,5 km",
+      "spot": "Stasiun Haurgeulis, Jl. Jenderal Sudirman & Pasar",
+      "coord": "6.4622° LS, 107.9598° BT",
+      "lat": -6.4622,
+      "lng": 107.9598
+    },
+    {
+      "name": "Losarang",
+      "radius": "4,0 km",
+      "spot": "Simpang Losarang, Jl. Pantura & Area Pertokoan",
+      "coord": "6.4254° LS, 108.1511° BT",
+      "lat": -6.4254,
+      "lng": 108.1511
+    },
+    {
+      "name": "Kroya",
+      "radius": "3,0 km",
+      "spot": "Pusat Kroya, Jl. Raya Kroya & Terminal Lokal",
+      "coord": "6.5194° LS, 108.1286° BT",
+      "lat": -6.5194,
+      "lng": 108.1286
+    }
+  ],
+  "users": [
+    {
+      "id": "admin",
+      "nama": "Administrator GERCEP DELIVERY",
+      "hp": "081200000000",
+      "role": "admin",
+      "plat": "-",
+      "kendaraan": "-",
+      "foto": "",
+      "status": "online",
+      "wilayah": "Jatibarang",
+      "pin": "1234"
+    },
+    {
+      "id": "owner",
+      "nama": "Owner GERCEP DELIVERY",
+      "hp": "081200000001",
+      "role": "owner",
+      "plat": "-",
+      "kendaraan": "-",
+      "foto": "",
+      "status": "online",
+      "wilayah": "Jatibarang",
+      "pin": "1234"
+    },
+    {
+      "id": "petugas",
+      "nama": "Petugas GERCEP DELIVERY",
+      "hp": "081200000003",
+      "role": "petugas",
+      "plat": "-",
+      "kendaraan": "-",
+      "foto": "",
+      "status": "online",
+      "wilayah": "Jatibarang",
+      "pin": "1234"
+    },
+    {
+      "id": "demo",
+      "nama": "Akun Demo GERCEP DELIVERY",
+      "hp": "081200000002",
+      "role": "demo",
+      "plat": "-",
+      "kendaraan": "-",
+      "foto": "",
+      "status": "online",
+      "wilayah": "Jatibarang",
+      "pin": "1234"
+    },
+    {
+      "id": "PDW-001",
+      "nama": "Budi Santoso",
+      "hp": "081234567890",
+      "role": "driver",
+      "plat": "E 2418 XY",
+      "kendaraan": "Honda Beat",
+      "foto": "",
+      "status": "online",
+      "wilayah": "Jatibarang",
+      "pin": "123456",
+      "location": {
+        "lat": -6.4737,
+        "lng": 108.3086,
+        "accuracy": 12,
+        "heading": null,
+        "speed": null,
+        "updatedAt": 1765872000000
+      }
+    },
+    {
+      "id": "PDW-002",
+      "nama": "Dedi Kurniawan",
+      "hp": "085222333444",
+      "role": "driver",
+      "plat": "E 5590 AB",
+      "kendaraan": "Yamaha NMAX",
+      "foto": "",
+      "status": "online",
+      "wilayah": "Indramayu Kota",
+      "pin": "123456",
+      "location": {
+        "lat": -6.3275,
+        "lng": 108.3249,
+        "accuracy": 15,
+        "heading": null,
+        "speed": null,
+        "updatedAt": 1765872000000
+      }
+    }
+  ],
+  "transactions": [
+    {
+      "trxId": "TRX-1733450001",
+      "driverId": "PDW-001",
+      "tipe": "masuk",
+      "nominal": 100000,
+      "keterangan": "Topup Saldo Awal Deposit GERCEP DELIVERY",
+      "tanggal": "05/12/2026 08:15"
+    },
+    {
+      "trxId": "TRX-1733450002",
+      "driverId": "PDW-001",
+      "tipe": "keluar",
+      "nominal": 15000,
+      "keterangan": "Tarik Saldo Order #ORD-05122026-001",
+      "tanggal": "05/12/2026 10:40"
+    },
+    {
+      "trxId": "TRX-1733450003",
+      "driverId": "PDW-001",
+      "tipe": "masuk",
+      "nominal": 25000,
+      "keterangan": "Topup Saldo Bonus Harian Driver",
+      "tanggal": "06/12/2026 07:30"
+    },
+    {
+      "trxId": "TRX-1733450004",
+      "driverId": "PDW-002",
+      "tipe": "masuk",
+      "nominal": 75000,
+      "keterangan": "Topup Saldo Loket Jatibarang",
+      "tanggal": "06/12/2026 08:00"
+    }
+  ],
+  "withdrawals": [],
+  "notifications": []
+}
