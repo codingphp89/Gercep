@@ -1,8 +1,0 @@
-Options -Indexes
-<FilesMatch "^(db\.json|db\.lock|.*\.tmp\..*)$">
-  Require all denied
-</FilesMatch>
-<IfModule mod_rewrite.c>
-  RewriteEngine On
-  RewriteRule ^backups(?:/|$) - [F,L,NC]
-</IfModule>
