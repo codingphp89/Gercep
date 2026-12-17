@@ -1518,7 +1518,7 @@
               <h3 id="drv-name">Nama Driver</h3>
               <span class="badge-id" id="drv-id">PDW-001</span>
               <div class="plat-info" id="drv-plat">E 1234 XY • Honda Beat</div>
-              <div class="plat-info" id="drv-hp" style="color:#dc2626;">No. HP: -</div>
+              <div class="plat-info" id="drv-hp" style="color:#dc2626;">WA : -</div>
             </div>
             <div id="drv-status-badge-wrap"></div>
           </div>
@@ -3149,6 +3149,7 @@
     let gercepAudioContext = null;
     let seenDriverNotifIds = null;
     let seenAdminWdIds = null;
+    const alertedDriverNotifIds = new Set();
 
     function unlockGercepAlarm() {
       try {
@@ -3164,7 +3165,7 @@
         unlockGercepAlarm();
         if (!gercepAudioContext || gercepAudioContext.state !== "running") return;
         const ctx = gercepAudioContext;
-        const pattern = kind === "withdraw" ? [0, 0.22, 0.44] : [0, 0.32];
+        const pattern = kind === "withdraw" ? [0, 0.22, 0.44] : [0];
         pattern.forEach((offset, idx) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
@@ -3204,11 +3205,24 @@
         seenAdminWdIds = new Set(rows.map(x => String(x.wdId)));
       } else {
         const rows = await dbGetAll("notifications");
-        const mine = rows.filter(n => n.targetDriverId === "ALL" || String(n.targetDriverId).toLowerCase() === String(currentUser.id).toLowerCase());
+        const mine = rows.filter(n =>
+          n.targetDriverId === "ALL" ||
+          String(n.targetDriverId).toLowerCase() === String(currentUser.id).toLowerCase()
+        );
+
+        // Alarm hanya untuk order baru yang masih tersedia, satu kali per ID order.
         if (seenDriverNotifIds) {
-          const fresh = mine.filter(n => !seenDriverNotifIds.has(String(n.notifId)));
+          const fresh = mine.filter(n =>
+            (!n.orderStatus || n.orderStatus === "tersedia") &&
+            !seenDriverNotifIds.has(String(n.notifId)) &&
+            !alertedDriverNotifIds.has(String(n.notifId))
+          );
+
+          fresh.forEach(n => alertedDriverNotifIds.add(String(n.notifId)));
           if (fresh.length) playGercepAlarm("order");
         }
+
+        // Selalu perbarui snapshot agar sinkronisasi berikutnya tidak membunyikan alarm ulang.
         seenDriverNotifIds = new Set(mine.map(n => String(n.notifId)));
       }
     }
@@ -5159,7 +5173,7 @@
       document.getElementById("drv-name").textContent = currentUser.nama;
       document.getElementById("drv-id").textContent = currentUser.id;
       document.getElementById("drv-plat").textContent = formatDriverVehicle(currentUser);
-      document.getElementById("drv-hp").textContent = `No. HP: ${currentUser.hp || "-"}`;
+      document.getElementById("drv-hp").textContent = `WA : ${currentUser.hp || "-"}`;
       document.getElementById("drv-status-badge-wrap").innerHTML = renderStatusBadgeHtml(drvStatus);
 
       const avatarEl = document.getElementById("drv-avatar");
@@ -5172,7 +5186,7 @@
       document.getElementById("drv-profile-tab-name").textContent = currentUser.nama;
       document.getElementById("drv-profile-tab-id").textContent = currentUser.id;
       document.getElementById("drv-profile-tab-plat").textContent = formatDriverVehicle(currentUser);
-      document.getElementById("drv-profile-tab-hp").textContent = `No. HP: ${currentUser.hp || "-"}`;
+      document.getElementById("drv-profile-tab-hp").textContent = `WA : ${currentUser.hp || "-"}`;
       const bigAvatarEl = document.getElementById("drv-profile-tab-avatar");
       if (currentUser.foto) {
         bigAvatarEl.innerHTML = `<img src="${currentUser.foto}" alt="${escapeHtml(currentUser.nama)}" />`;
@@ -5246,7 +5260,7 @@
                     <span class="ongkir-pill">${formatRupiah(ongkir)}</span>
                   </div>
                   <div class="notif-detail-line">
-                    <span>Biaya Admin (${feePercent}% saat Close):</span>
+                    <span>Biaya Admin:</span>
                     <span class="fee-pill">-${formatRupiah(estFee)}</span>
                   </div>
                 </div>
